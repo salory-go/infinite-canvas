@@ -4,6 +4,7 @@ import { storage } from "@workbench/services/storage/runtime";
 import { PluginError } from "@infinite-canvas/shared/plugins";
 import { nanoid } from "nanoid";
 import { createImageThumbnail } from "@workbench/lib/image-thumbnail";
+import { createMediaPoster } from "@workbench/services/file-storage";
 
 export type UploadedImage = {
     url: string;
@@ -180,7 +181,7 @@ export async function loadImagePreview(storageKey?: string) {
     let preview = await storage.previews.getItem<Blob>(storageKey);
     if (!preview) {
         const original = await storage.images.getItem<Blob>(storageKey);
-        preview = original && await createImageThumbnail(original).catch(() => undefined) || null;
+        preview = (original ? await createImageThumbnail(original).catch(() => undefined) : await createMediaPoster(storageKey).catch(() => undefined)) || null;
         if (!preview) return undefined;
         await storage.previews.setItem(storageKey, preview);
     }

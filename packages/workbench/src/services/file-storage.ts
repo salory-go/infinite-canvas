@@ -31,6 +31,12 @@ export async function uploadMediaFile(input: string | Blob, prefix = "file", sig
     return { storageKey, bytes: blob.size, mimeType: blob.type || "application/octet-stream", ...meta };
 }
 
+/** 导入的视频没有上传时生成的封面，首次展示时从原件截取。 */
+export async function createMediaPoster(storageKey: string) {
+    const blob = await store.getItem<Blob>(storageKey);
+    return blob?.type.startsWith("video/") ? (await readMediaInfo(blob)).poster : undefined;
+}
+
 export async function mediaBlobMetadata(blob: Blob, signal?: AbortSignal): Promise<Pick<UploadedFile, "width" | "height" | "durationMs">> {
     const { poster: _poster, ...meta } = await readMediaInfo(blob, signal);
     return meta;
