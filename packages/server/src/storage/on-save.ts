@@ -1,53 +1,61 @@
+// 合并同一记录的存盘事件，并串行运行本地写回命令。
 import { spawn } from "node:child_process";
 import { logger } from "../utils/logger.js";
 import type { FsStorage } from "./fs-storage.js";
 
 const delay = 2000;
-type Job = { due: number; running?: boolean; timer?: NodeJS.Timeout };
+type Job = { collection: "projects" | "library"; key: string; due: number };
 
-/** 在合并一轮存盘后运行本地命令，每张画布最多有一个命令在执行。 */
-export function watchProjectSaves(storage: FsStorage, url: string, command = process.env.CANVAS_ON_SAVE) {
+export function watchStorageSaves(storage: FsStorage, url: string, command = process.env.CANVAS_ON_SAVE) {
     if (!command) return;
     const jobs = new Map<string, Job>();
-    const schedule = (id: string, job: Job) => {
-        clearTimeout(job.timer);
-        job.timer = setTimeout(() => {
-            job.running = true;
-            job.due = 0;
-            void runSaveCommand(storage, url, command, id)
-                .catch(error => logger.error("画布存盘命令失败", { projectId: id, error }))
+    let running = false;
+    let timer: NodeJS.Timeout | undefined;
+    const schedule = () => {
+        if (running) return;
+        clearTimeout(timer);
+        const next = [...jobs].sort(([, a], [, b]) => a.due - b.due)[0];
+        if (!next) return;
+        const [id, job] = next;
+        timer = setTimeout(() => {
+            jobs.delete(id);
+            running = true;
+            void runSaveCommand(storage, url, command, job)
+                .catch(error => logger.error("存盘命令失败", { collection: job.collection, key: job.key, error }))
                 .finally(() => {
-                    job.running = false;
-                    if (!jobs.has(id)) return;
-                    if (job.due) schedule(id, job);
-                    else jobs.delete(id);
+                    running = false;
+                    schedule();
                 });
         }, Math.max(0, job.due - Date.now()));
     };
     const unsubscribe = storage.subscribe(({ collection, key }) => {
-        if (collection !== "projects") return;
-        const job = jobs.get(key) ?? { due: 0 };
-        jobs.set(key, job);
-        job.due = Date.now() + delay;
-        if (!job.running) schedule(key, job);
+        if (collection !== "projects" && (collection !== "library" || key !== "state")) return;
+        jobs.set(`${collection}:${key}`, { collection, key, due: Date.now() + delay });
+        schedule();
     });
     return () => {
         unsubscribe();
-        for (const job of jobs.values()) clearTimeout(job.timer);
+        clearTimeout(timer);
         jobs.clear();
     };
 }
 
-async function runSaveCommand(storage: FsStorage, url: string, command: string, id: string) {
-    const row = await storage.read<{ vm?: { work?: unknown } }>("projects", id);
-    const work = row?.value?.vm?.work;
-    if (typeof work !== "string" || !work) return;
-    const env = { ...process.env, CANVAS_PROJECT_ID: id, CANVAS_VM_WORK: work,
+async function runSaveCommand(storage: FsStorage, url: string, command: string, { collection, key }: Job) {
+    let work: string | undefined;
+    if (collection === "projects") {
+        const row = await storage.read<{ vm?: { work?: unknown } }>(collection, key);
+        const tag = row?.value?.vm?.work;
+        if (typeof tag !== "string" || !tag) return;
+        work = tag;
+    }
+    const env = { ...process.env, CANVAS_COLLECTION: collection,
+        CANVAS_PROJECT_ID: work ? key : undefined, CANVAS_VM_WORK: work,
         CANVAS_DATA_DIR: storage.directory, CANVAS_SERVER_URL: url };
     await new Promise<void>((resolve, reject) => {
         const child = spawn(command, { shell: true, windowsHide: true, env, stdio: ["ignore", "pipe", "pipe"] });
-        child.stdout.setEncoding("utf8").on("data", output => logger.info(`画布存盘 ${id} ${output.trimEnd()}`));
-        child.stderr.setEncoding("utf8").on("data", output => logger.warn(`画布存盘 ${id} ${output.trimEnd()}`));
+        const label = `存盘 ${collection}/${key}`;
+        child.stdout.setEncoding("utf8").on("data", output => logger.info(`${label} ${output.trimEnd()}`));
+        child.stderr.setEncoding("utf8").on("data", output => logger.warn(`${label} ${output.trimEnd()}`));
         child.once("error", reject);
         child.once("close", (code, signal) => code === 0 ? resolve() : reject(new Error(`命令退出 ${code ?? signal}`)));
     });

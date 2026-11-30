@@ -5,7 +5,7 @@ import path from "node:path";
 import { createServer, type Server } from "node:http";
 import type { RequestHandler } from "express";
 import { FsStorage } from "./storage/fs-storage.js";
-import { watchProjectSaves } from "./storage/on-save.js";
+import { watchStorageSaves } from "./storage/on-save.js";
 import { CanvasSession } from "./canvas/session.js";
 import { createCanvasHttpApp, mountEventSockets } from "./server/http.js";
 import { createStaticWeb } from "./server/web.js";
@@ -56,7 +56,7 @@ export async function startLocalServer(options: { dataDirectory: string; web: Lo
             http.listen(options.port, "127.0.0.1", () => { http.off("error", reject); resolve(); });
         });
         config.url = `http://127.0.0.1:${(http.address() as { port: number }).port}`;
-        stopSaveHook = watchProjectSaves(storage, config.url);
+        stopSaveHook = watchStorageSaves(storage, config.url);
     } catch (error) {
         try { await close(); } finally { throw error; }
     }
