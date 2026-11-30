@@ -65,7 +65,9 @@ export function createCanvasHttpApp(config: ServerConfig, session: CanvasSession
         res.json({ ok: true, result: await session.listPluginTools(req.body.clientId, req.body.projectId, requestSignal(res)) });
     });
     app.post("/api/tools", async (req, res) => {
-        res.json({ ok: true, result: await session.callTool(req.body.name, req.body.input, req.body.clientId, req.body.projectId, requestSignal(res)) });
+        const { name, input, clientId, projectId, targetProject } = req.body;
+        const client = clientId ?? (targetProject === true && typeof projectId === "string" ? session.clientForProject(projectId) : undefined);
+        res.json({ ok: true, result: await session.callTool(name, input, client, projectId, requestSignal(res)) });
     });
     app.post("/mcp", async (req, res) => {
         const targetClientId = req.headers["x-canvas-client-id"] as string | undefined;

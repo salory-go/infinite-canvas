@@ -80,6 +80,14 @@ export class CanvasSession {
         return agentToolDescriptorSchema.array().parse(result);
     }
 
+    clientForProject(projectId: string) {
+        const clients = [...this.states].filter(([, state]) => state.projectId === projectId).map(([id]) => id);
+        if (clients.includes(this.activeClientId)) return this.activeClientId;
+        const [client] = clients.sort((a, b) => (this.focusOrder.get(b) ?? 0) - (this.focusOrder.get(a) ?? 0));
+        if (!client) throw new Error("CANVAS_NOT_OPEN");
+        return client;
+    }
+
     async callTool(name: string, rawInput: unknown, clientId = this.activeClientId, projectId?: string, signal?: AbortSignal) {
         if (agentToolNameSchema.safeParse(name).success) {
             if (!this.pluginClients.has(clientId)) throw new Error("UNKNOWN_TOOL");
