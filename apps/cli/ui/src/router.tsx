@@ -10,6 +10,7 @@ import CreateHistoryPage from "@infinite-canvas/workbench/pages/create/history";
 import HomePage from "@infinite-canvas/workbench/pages/home";
 import NotFound from "@infinite-canvas/workbench/pages/not-found";
 import PromptsPage from "@infinite-canvas/workbench/pages/prompts";
+import VmNewPage from "@infinite-canvas/workbench/pages/vm";
 
 export const router = createBrowserRouter([
     {
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
             { path: "/assets", element: <AssetsPage /> },
             { path: "/prompts", element: <PromptsPage /> },
             { path: "/canvas", element: <CanvasPage /> },
+            { path: "/vm", element: <VmNewPage /> },
             { path: "/canvas/:id", element: <CanvasProjectPage /> },
             { path: "*", element: <NotFound /> },
         ],
