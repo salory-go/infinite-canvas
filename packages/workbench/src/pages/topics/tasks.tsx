@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { Field } from "@workbench/pages/vm/components/card-fields";
+import { useSort } from "@workbench/pages/vm/components/sort";
 import { PLATFORMS, vm, type CollectTask } from "@workbench/services/vm";
 
 const blank: CollectTask = { id: "", platform: "douyin", keywords: [], sort: "most_liked", per_keyword: 10, content_type: "all", purpose: "", status: "待采集", created: "", collected: "", result: "" };
@@ -18,6 +19,7 @@ const CONTENT_TYPES: Record<string, string> = { all: "全部", video: "视频", 
 export function TaskPanel({ tasks, onChanged }: { tasks: CollectTask[]; onChanged: () => void }) {
     const [editing, setEditing] = useState<CollectTask>();
     const [error, setError] = useState("");
+    const { sorted, head } = useSort(tasks, { id: (t) => t.id, status: (t) => t.status, created: (t) => t.created, collected: (t) => t.collected });
     const remove = async (t: CollectTask) => {
         if (!window.confirm(`删除采集任务 ${t.id}？`)) return;
         await vm("task-delete", { id: t.id }).then(onChanged, (e: Error) => setError(e.message));
@@ -29,8 +31,8 @@ export function TaskPanel({ tasks, onChanged }: { tasks: CollectTask[]; onChange
         </div>
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         <Table>
-            <TableHeader><TableRow><TableHead>任务</TableHead><TableHead>关键词</TableHead><TableHead>用途</TableHead><TableHead>状态</TableHead><TableHead>结果</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader>
-            <TableBody>{tasks.map((t) => <TableRow key={t.id}>
+            <TableHeader><TableRow>{head("id", "任务")}<TableHead>关键词</TableHead><TableHead>用途</TableHead>{head("status", "状态")}<TableHead>结果</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader>
+            <TableBody>{sorted.map((t) => <TableRow key={t.id}>
                 <TableCell className="whitespace-nowrap text-xs"><div className="font-medium">{t.id} · {PLATFORMS[t.platform] ?? t.platform}</div><div className="text-muted-foreground">每词 {t.per_keyword} 条 · {CONTENT_TYPES[t.content_type] ?? t.content_type} · {t.created}</div></TableCell>
                 <TableCell className="max-w-64"><div className="flex flex-wrap gap-1">{t.keywords.map((k) => <Badge key={k} variant="outline">{k}</Badge>)}</div></TableCell>
                 <TableCell className="max-w-56 text-xs">{t.purpose}</TableCell>

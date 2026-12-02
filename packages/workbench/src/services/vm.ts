@@ -18,10 +18,11 @@ export type VmOptions = {
     models: { id: string; title: string; job: string; note: string; default: boolean }[];
 };
 export type WorkConfig = Record<CardKind, string> & { characters: string[]; model: string };
+export type Metrics = { item_id: string; published: string; plays: number; likes: number; comments: number; collects: number; shares: number; url: string };
 export type Work = {
     key: string; series: string; no: string; slug: string; title: string; line: string; status: string;
     duration: string; publish: string; cards: Record<CardKind, string>; characters: string[]; model: string;
-    ai_video: boolean; canvasId?: string;
+    ai_video: boolean; canvasId?: string; metrics?: Metrics;
 };
 export type Preset = { id?: string; name: string; series: string; horizontal: boolean } & WorkConfig;
 export type CreateInput = {
@@ -34,7 +35,7 @@ export type CardDetail = CardEntry & { content: string; sha: string };
 export const CARD_LABELS: Record<CardKind, string> = { direction: "方向卡", voice: "文案卡", style: "画风卡", pipeline: "路线卡" };
 export const CARD_KINDS = Object.keys(CARD_LABELS) as CardKind[];
 export const AI_VIDEO = "ai-video";
-export const TOPIC_STATUSES = ["备选", "立项中", "已立项", "放弃"];
+export const TOPIC_STATUSES = ["备选", "立项中", "已立项", "已发布", "放弃"];
 export const PLATFORMS: Record<string, string> = { douyin: "抖音", xhs: "小红书", kuaishou: "快手", channels: "视频号", tiktok: "TikTok" };
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SERIES = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -42,7 +43,7 @@ const SERIES = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 type Actions = {
     options: VmOptions; create: { work: string; canvasId?: string };
     "topics-list": TopicStore; "topic-save": Topic; "topic-delete": unknown; "task-save": CollectTask; "task-delete": unknown;
-    "works-list": Work[]; "work-update": Work;
+    "works-list": Work[]; "work-update": Work; "metrics-sync": { fetched: string; refresh?: { added?: number; skipped?: boolean; reason?: string } | null };
     "presets-list": { presets: Preset[] }; "preset-save": Preset; "preset-delete": unknown;
     "cards-list": CardEntry[]; "card-read": CardDetail; "card-save": CardDetail;
 };

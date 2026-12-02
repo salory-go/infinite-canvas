@@ -13,10 +13,16 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { Field } from "@workbench/pages/vm/components/card-fields";
 import { PageShell } from "@workbench/pages/vm/components/page-shell";
 import { TOPIC_STATUSES, vm, type Card, type Topic, type TopicStore } from "@workbench/services/vm";
+import { useSort } from "@workbench/pages/vm/components/sort";
 import { TaskPanel } from "./tasks";
 
 const ALL = "__all";
 const NONE = "__none";
+/** 参考热度是自由文本，取第一个数（“1.4 万”按 14000）当排序值。 */
+const heatValue = (heat: string) => {
+    const m = /(\d+(?:\.\d+)?)\s*(万)?/.exec(heat);
+    return m ? Number(m[1]) * (m[2] ? 10000 : 1) : undefined;
+};
 const blank: Topic = { id: "", title: "", hook: "", points: "", heat: "", source: "", verify: "", group: "", direction: "", status: "备选", work: "", updated: "" };
 
 /** videomake：选题。选题池和选题清单合成一份 选题.json；另有采集任务备忘录（待采集 → 已采集）。 */
@@ -39,8 +45,12 @@ export default function TopicsPage() {
         await vm("topic-delete", { id: t.id }).then(load, (e: Error) => setError(e.message));
     };
     const directionTitle = (id: string) => directions.find((d) => d.id === id)?.title ?? id;
-    const topics = (store?.topics ?? []).filter((t) => (group === ALL || t.group === group) && (status === ALL || t.status === status)
+    const filtered = (store?.topics ?? []).filter((t) => (group === ALL || t.group === group) && (status === ALL || t.status === status)
         && (!query || `${t.title}${t.hook}${t.points}`.includes(query)));
+    const { sorted: topics, head } = useSort(filtered, {
+        id: (t) => t.id, title: (t) => t.title, heat: (t) => heatValue(t.heat), group: (t) => t.group,
+        status: (t) => TOPIC_STATUSES.indexOf(t.status), updated: (t) => t.updated,
+    });
 
     return <PageShell>
         <h1 className="text-xl font-medium">选题</h1>
@@ -62,16 +72,18 @@ export default function TopicsPage() {
                 </div>
                 {group !== ALL && store?.groups.find((g) => g.name === group)?.note ? <p className="whitespace-pre-wrap text-xs text-muted-foreground">{store.groups.find((g) => g.name === group)!.note}</p> : null}
                 {!store ? <p className="text-sm text-muted-foreground">正在读选题…</p> : <Table>
-                    <TableHeader><TableRow><TableHead>选题</TableHead><TableHead>参考热度</TableHead><TableHead>分组 / 方向</TableHead><TableHead>状态</TableHead><TableHead className="text-right">操作</TableHead></TableRow></TableHeader>
+                    <TableHeader><TableRow>{head("id", "编号")}{head("title", "选题")}{head("heat", "参考热度")}{head("group", "分组 / 方向")}{head("status", "状态")}{head("updated", "更新")}<TableHead className="text-right">操作</TableHead></TableRow></TableHeader>
                     <TableBody>{topics.map((t) => <TableRow key={t.id}>
-                        <TableCell className="max-w-96"><div className="font-medium"><span className="mr-1 text-xs text-muted-foreground">{t.id}</span>{t.title}</div><div className="line-clamp-2 text-xs text-muted-foreground">{t.hook}</div></TableCell>
-                        <TableCell className="max-w-64"><div className="line-clamp-2 text-xs" title={t.heat}>{t.heat || "—"}</div></TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{t.id}</TableCell>
+                        <TableCell className="max-w-72"><div className="font-medium">{t.title}</div><div className="line-clamp-2 text-xs text-muted-foreground">{t.hook}</div></TableCell>
+                        <TableCell className="max-w-48"><div className="line-clamp-2 text-xs" title={t.heat}>{t.heat || "—"}</div></TableCell>
                         <TableCell className="text-xs"><div>{t.group}</div>{t.direction ? <div className="text-muted-foreground">{directionTitle(t.direction)}</div> : null}</TableCell>
-                        <TableCell className="whitespace-nowrap"><Badge variant={t.status === "已立项" ? "secondary" : t.status === "放弃" ? "outline" : "default"}>{t.status}</Badge>{t.work ? <div className="text-xs text-muted-foreground">{t.work}</div> : null}</TableCell>
+                        <TableCell className="whitespace-nowrap"><Badge variant={t.status === "已立项" || t.status === "已发布" ? "secondary" : t.status === "放弃" ? "outline" : "default"}>{t.status}</Badge>{t.work ? <div className="text-xs text-muted-foreground">{t.work}</div> : null}</TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{t.updated}</TableCell>
                         <TableCell className="whitespace-nowrap text-right">
-                            {t.status !== "已立项" && t.status !== "放弃" ? <Button size="sm" variant="ghost" asChild><Link to={`/vm/new?topic=${t.id}`}>立项</Link></Button> : null}
+                            {t.status === "备选" || t.status === "立项中" ? <Button size="sm" variant="ghost" asChild><Link to={`/vm/new?topic=${t.id}`}>立项</Link></Button> : null}
                             <Button size="sm" variant="outline" onClick={() => setEditing(t)}>编辑</Button>
-                            {t.status !== "已立项" ? <Button size="sm" variant="ghost" onClick={() => void remove(t)}>删除</Button> : null}
+                            {t.status !== "已立项" && t.status !== "已发布" ? <Button size="sm" variant="ghost" onClick={() => void remove(t)}>删除</Button> : null}
                         </TableCell>
                     </TableRow>)}</TableBody>
                 </Table>}

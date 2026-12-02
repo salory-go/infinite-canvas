@@ -11,6 +11,7 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { CARD_KINDS, vm, type CardKind, type VmOptions, type Work, type WorkConfig } from "@workbench/services/vm";
 import { CardFields, Field } from "./components/card-fields";
 import { PageShell } from "./components/page-shell";
+import { useSort } from "./components/sort";
 
 const ALL = "__all";
 type Draft = WorkConfig & { status: string; line: string };
@@ -28,7 +29,21 @@ export default function VmWorksPage() {
     useEffect(() => { void load(); }, []);
     const titles = useMemo(() => new Map(options ? CARD_KINDS.flatMap((k) => options.cards[k].map((c) => [`${k}:${c.id}`, c.title] as const)) : []), [options]);
     const characterNames = useMemo(() => new Map(options?.characters.map((c) => [c.id, c.title])), [options]);
-    const shown = (works ?? []).filter((w) => (series === ALL || w.series === series) && (!query || `${w.title}${w.slug}${w.line}`.includes(query)));
+    const filtered = (works ?? []).filter((w) => (series === ALL || w.series === series) && (!query || `${w.title}${w.slug}${w.line}`.includes(query)));
+    const { sorted: shown, head } = useSort(filtered, {
+        key: (w) => w.key, title: (w) => w.title, status: (w) => w.status, published: (w) => w.metrics?.published,
+        plays: (w) => w.metrics?.plays, likes: (w) => w.metrics?.likes, comments: (w) => w.metrics?.comments,
+        collects: (w) => w.metrics?.collects, shares: (w) => w.metrics?.shares,
+    });
+    const [pulling, setPulling] = useState(false);
+    const pull = async (refresh: boolean) => {
+        setPulling(true);
+        try {
+            const r = await vm("metrics-sync", { refresh });
+            await load();
+            toast.success(r.refresh?.skipped ? `已读 CreatorHub 里的数据（抖音同步：${r.refresh.reason}）` : "作品数据已更新", workbenchMessageOptions.success);
+        } catch (e) { setError((e as Error).message); } finally { setPulling(false); }
+    };
 
     return <PageShell>
         <div className="flex flex-wrap items-center gap-2">
@@ -41,20 +56,25 @@ export default function VmWorksPage() {
                     {options?.series.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                 </SelectContent>
             </Select>
+            <Button variant="outline" disabled={pulling} onClick={() => void pull(true)}>{pulling ? "拉取中…" : "拉取抖音数据"}</Button>
             <Button asChild><Link to="/vm/new">立项</Link></Button>
         </div>
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         {!works ? <p className="text-sm text-muted-foreground">正在读项目…</p> : <Table>
             <TableHeader><TableRow>
-                <TableHead>编号</TableHead><TableHead>片名</TableHead><TableHead>状态</TableHead>
-                <TableHead>方向 / 文案 / 画风 / 路线</TableHead><TableHead>角色</TableHead><TableHead className="text-right">操作</TableHead>
+                {head("key", "编号")}{head("title", "片名")}{head("status", "状态")}
+                <TableHead>方向 / 文案 / 画风 / 路线</TableHead><TableHead>角色</TableHead>
+                {head("published", "发布")}{head("plays", "播放", "text-right")}{head("likes", "赞", "text-right")}{head("comments", "评", "text-right")}{head("collects", "藏", "text-right")}{head("shares", "转", "text-right")}
+                <TableHead className="text-right">操作</TableHead>
             </TableRow></TableHeader>
             <TableBody>{shown.map((w) => <TableRow key={w.key}>
                 <TableCell className="whitespace-nowrap text-muted-foreground">{w.series} {w.no}</TableCell>
-                <TableCell className="max-w-72"><div className="truncate font-medium" title={w.title}>{w.title}</div><div className="truncate text-xs text-muted-foreground" title={w.line}>{w.line}</div></TableCell>
-                <TableCell className="max-w-64">{w.status}{w.model ? <Badge variant="outline" className="ml-1">{w.model}</Badge> : null}</TableCell>
+                <TableCell className="max-w-56"><div className="truncate font-medium" title={w.title}>{w.title}</div><div className="truncate text-xs text-muted-foreground" title={w.line}>{w.line}</div></TableCell>
+                <TableCell className="max-w-44 text-xs">{w.status}{w.model ? <Badge variant="outline" className="ml-1">{w.model}</Badge> : null}</TableCell>
                 <TableCell className="text-xs">{CARD_KINDS.map((k) => titles.get(`${k}:${w.cards[k]}`) ?? (w.cards[k] || "—")).join(" / ")}</TableCell>
                 <TableCell className="text-xs">{w.characters.map((c) => characterNames.get(c) ?? c).join("、") || "—"}</TableCell>
+                <TableCell className="whitespace-nowrap text-xs">{w.metrics ? <a className="underline-offset-2 hover:underline" href={w.metrics.url} target="_blank" rel="noreferrer">{w.metrics.published.slice(5)}</a> : "—"}</TableCell>
+                {(["plays", "likes", "comments", "collects", "shares"] as const).map((k) => <TableCell key={k} className="text-right text-xs tabular-nums">{w.metrics ? w.metrics[k] : "—"}</TableCell>)}
                 <TableCell className="whitespace-nowrap text-right">
                     {w.canvasId ? <Button size="sm" variant="ghost" asChild><Link to={`/canvas/${w.canvasId}`}>画布</Link></Button> : <span className="px-3 text-xs text-muted-foreground">无画布</span>}
                     <Button size="sm" variant="outline" onClick={() => setEditing(w)}>改配置</Button>

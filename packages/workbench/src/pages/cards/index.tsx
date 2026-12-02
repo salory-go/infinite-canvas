@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { PageShell } from "@workbench/pages/vm/components/page-shell";
+import { useSort } from "@workbench/pages/vm/components/sort";
 import { repoImage, vm, type CardDetail, type CardEntry } from "@workbench/services/vm";
 
 const ALL = "__all";
@@ -25,7 +26,8 @@ export default function CardsPage() {
 
     useEffect(() => { vm("cards-list").then(setCards, (e: Error) => setError(e.message)); }, []);
     const categories = [...new Set(cards?.map((c) => c.category))];
-    const shown = (cards ?? []).filter((c) => (category === ALL || c.category === category) && (kind === ALL || c.kind === kind) && (!query || `${c.title}${c.file}`.includes(query)));
+    const filtered = (cards ?? []).filter((c) => (category === ALL || c.category === category) && (kind === ALL || c.kind === kind) && (!query || `${c.title}${c.file}`.includes(query)));
+    const { sorted: shown, head } = useSort(filtered, { title: (c) => c.title, category: (c) => c.category, kind: (c) => c.kind, source: (c) => source(c) });
 
     return <PageShell>
         <div className="flex flex-wrap items-center gap-2">
@@ -42,7 +44,7 @@ export default function CardsPage() {
         </div>
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         {!cards ? <p className="text-sm text-muted-foreground">正在读卡片…</p> : <Table>
-            <TableHeader><TableRow><TableHead>名称</TableHead><TableHead>类别</TableHead><TableHead>类型</TableHead><TableHead>来源</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow>{head("title", "名称")}{head("category", "类别")}{head("kind", "类型")}{head("source", "来源")}</TableRow></TableHeader>
             <TableBody>{shown.map((c) => <TableRow key={c.id} className="cursor-pointer" onClick={() => setOpen(c.id)}>
                 <TableCell className="font-medium"><div className="flex items-center gap-2">
                     {c.images[0] ? <img src={repoImage(c.images[0])} alt="" loading="lazy" className="size-8 rounded object-cover" /> : null}{c.title}
