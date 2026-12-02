@@ -8,12 +8,13 @@ import { Input } from "@infinite-canvas/plugin-sdk/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@infinite-canvas/plugin-sdk/ui/table";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { CARD_KINDS, vm, type CardKind, type VmOptions, type Work, type WorkConfig } from "@workbench/services/vm";
+import { CARD_KINDS, vm, type CardKind, type Metrics, type VmOptions, type Work, type WorkConfig } from "@workbench/services/vm";
 import { CardFields, Field } from "./components/card-fields";
 import { PageShell } from "./components/page-shell";
 import { useSort } from "./components/sort";
 
 const ALL = "__all";
+const NO_POST = "__none";
 type Draft = WorkConfig & { status: string; line: string };
 
 /** videomake：项目列表。每条片子的配置（四张卡、角色、模型、状态），可跳画布、改配置；立项进表单页。 */
@@ -82,7 +83,7 @@ export default function VmWorksPage() {
             </TableRow>)}</TableBody>
         </Table>}
         {editing && options ? <EditDialog work={editing} options={options} onClose={() => setEditing(undefined)}
-            onSaved={(w) => { setWorks((list) => list?.map((item) => item.key === w.key ? { ...w, canvasId: item.canvasId } : item)); setEditing(undefined); }} /> : null}
+            onSaved={(w) => { setWorks((list) => list?.map((item) => item.key === w.key ? { ...w, canvasId: item.canvasId } : item)); setEditing(undefined); void load(); }} /> : null}
     </PageShell>;
 }
 
@@ -92,6 +93,10 @@ function EditDialog({ work, options, onClose, onSaved }: { work: Work; options: 
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+    const [posts, setPosts] = useState<(Metrics & { desc: string; work: string | null })[]>();
+    const [post, setPost] = useState(work.metrics?.item_id ?? NO_POST);
+    const [postError, setPostError] = useState("");
+    useEffect(() => { vm("metrics-posts").then(setPosts, (e: Error) => setPostError(e.message)); }, []);
     const save = async () => {
         // 只送改了的：没变的卡行（可能带人手写的备注）后端一字不动
         const cards = Object.fromEntries(CARD_KINDS.filter((k) => draft[k] !== work.cards[k]).map((k) => [k, draft[k]]));
@@ -105,6 +110,10 @@ function EditDialog({ work, options, onClose, onSaved }: { work: Work; options: 
         };
         setBusy(true);
         try {
+            if (post !== (work.metrics?.item_id ?? NO_POST)) {
+                if (post === NO_POST) await vm("metrics-unlink", { key: work.key });
+                else await vm("metrics-link", { key: work.key, item_id: post });
+            }
             onSaved(await vm("work-update", body));
             toast.success("配置已写回仓库", workbenchMessageOptions.success);
         } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -117,6 +126,15 @@ function EditDialog({ work, options, onClose, onSaved }: { work: Work; options: 
                     <Field label="状态"><Input value={draft.status} onChange={(e) => set({ status: e.target.value })} /></Field>
                     <Field label="一句话"><Input value={draft.line} onChange={(e) => set({ line: e.target.value })} /></Field>
                 </div>
+                <Field label="抖音作品" hint={postError || "从 CreatorHub 里已有的账号作品选；关联后会拉播放等数据，并把清单标成已发布"}>
+                    <Select value={post} onValueChange={setPost}>
+                        <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value={NO_POST}>未关联</SelectItem>
+                            {posts?.filter((p) => !p.work || p.work === work.key).map((p) => <SelectItem key={p.item_id} value={p.item_id}>{p.published.slice(5)} · {p.desc} · {p.plays} 播放</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </Field>
                 <CardFields options={options} value={draft} touched={touched}
                     onChange={set} onTouch={(k) => setTouched((t) => new Set(t).add(k))} />
                 <p className="text-xs text-muted-foreground">只改有变化的卡行；写回 立题.md 的卡/角色节、作品清单这一行{work.ai_video ? "、film.json 的模型" : ""}。画布上的立题卡下次同步时更新。</p>

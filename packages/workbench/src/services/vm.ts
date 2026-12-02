@@ -43,7 +43,7 @@ const SERIES = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 type Actions = {
     options: VmOptions; create: { work: string; canvasId?: string };
     "topics-list": TopicStore; "topic-save": Topic; "topic-delete": unknown; "task-save": CollectTask; "task-delete": unknown;
-    "works-list": Work[]; "work-update": Work; "metrics-sync": { fetched: string; refresh?: { added?: number; skipped?: boolean; reason?: string } | null };
+    "works-list": Work[]; "work-update": Work; "metrics-posts": (Metrics & { desc: string; work: string | null })[]; "metrics-link": Metrics; "metrics-unlink": unknown; "metrics-sync": { fetched: string; refresh?: { added?: number; skipped?: boolean; reason?: string } | null };
     "presets-list": { presets: Preset[] }; "preset-save": Preset; "preset-delete": unknown;
     "cards-list": CardEntry[]; "card-read": CardDetail; "card-save": CardDetail;
 };
