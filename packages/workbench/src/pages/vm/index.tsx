@@ -30,9 +30,10 @@ export default function VmWorksPage() {
     useEffect(() => { void load(); }, []);
     const titles = useMemo(() => new Map(options ? CARD_KINDS.flatMap((k) => options.cards[k].map((c) => [`${k}:${c.id}`, c.title] as const)) : []), [options]);
     const characterNames = useMemo(() => new Map(options?.characters.map((c) => [c.id, c.title])), [options]);
+    const voiceNames = useMemo(() => new Map(options?.voices.map((v) => [v.id, v.title.replace(/（.*/, "")])), [options]);
     const filtered = (works ?? []).filter((w) => (series === ALL || w.series === series) && (!query || `${w.title}${w.slug}${w.line}`.includes(query)));
     const { sorted: shown, head } = useSort(filtered, {
-        key: (w) => w.key, title: (w) => w.title, status: (w) => w.status, published: (w) => w.metrics?.published,
+        key: (w) => w.key, updated: (w) => w.updated, title: (w) => w.title, status: (w) => w.status, published: (w) => w.metrics?.published,
         plays: (w) => w.metrics?.plays, likes: (w) => w.metrics?.likes, comments: (w) => w.metrics?.comments,
         collects: (w) => w.metrics?.collects, shares: (w) => w.metrics?.shares,
     });
@@ -72,8 +73,9 @@ export default function VmWorksPage() {
                 <TableCell className="whitespace-nowrap text-muted-foreground">{w.series} {w.no}</TableCell>
                 <TableCell className="max-w-56"><div className="truncate font-medium" title={w.title}>{w.title}</div><div className="truncate text-xs text-muted-foreground" title={w.line}>{w.line}</div></TableCell>
                 <TableCell className="max-w-44 text-xs">{w.status}{w.model ? <Badge variant="outline" className="ml-1">{w.model}</Badge> : null}</TableCell>
+                <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{w.updated.slice(5)}</TableCell>
                 <TableCell className="text-xs">{CARD_KINDS.map((k) => titles.get(`${k}:${w.cards[k]}`) ?? (w.cards[k] || "—")).join(" / ")}</TableCell>
-                <TableCell className="text-xs">{w.characters.map((c) => characterNames.get(c) ?? c).join("、") || "—"}</TableCell>
+                <TableCell className="text-xs">{w.characters.map((c) => (characterNames.get(c.id) ?? c.id) + (c.voice ? ` · ${voiceNames.get(c.voice) ?? c.voice}` : "")).join("、") || "—"}</TableCell>
                 <TableCell className="whitespace-nowrap text-xs">{w.metrics ? <a className="underline-offset-2 hover:underline" href={w.metrics.url} target="_blank" rel="noreferrer">{w.metrics.published.slice(5)}</a> : "—"}</TableCell>
                 {(["plays", "likes", "comments", "collects", "shares"] as const).map((k) => <TableCell key={k} className="text-right text-xs tabular-nums">{w.metrics ? w.metrics[k] : "—"}</TableCell>)}
                 <TableCell className="whitespace-nowrap text-right">
@@ -103,7 +105,7 @@ function EditDialog({ work, options, onClose, onSaved }: { work: Work; options: 
         const body = {
             key: work.key,
             ...(Object.keys(cards).length ? { cards } : {}),
-            ...(draft.characters.join() !== work.characters.join() ? { characters: draft.characters } : {}),
+            ...(JSON.stringify(draft.characters) !== JSON.stringify(work.characters) ? { characters: draft.characters } : {}),
             ...(work.ai_video && draft.model !== work.model ? { model: draft.model } : {}),
             ...(draft.status !== work.status ? { status: draft.status } : {}),
             ...(draft.line !== work.line ? { line: draft.line } : {}),

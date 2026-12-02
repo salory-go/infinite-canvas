@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { Download, FileUp, LoaderCircle, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -14,6 +15,9 @@ import { useCanvasProjectActions } from "@workbench/hooks/use-canvas-project-act
 import type { ScopeBinding } from "@infinite-canvas/plugin-sdk/runtime";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import "./canvas-library.css";
+
+const sortLabels = { updated: "最近更新", created: "最近创建", oldest: "最早创建", name: "名称" } as const;
+type Sort = keyof typeof sortLabels;
 
 export default function CanvasPage() {
     const exportProjects = useProjectExport();

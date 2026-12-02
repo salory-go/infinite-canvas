@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Label } from "@infinite-canvas/plugin-sdk/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
-import { AI_VIDEO, CARD_KINDS, CARD_LABELS, directionPatch, type CardKind, type VmOptions, type WorkConfig } from "@workbench/services/vm";
+import { Plus, X } from "lucide-react";
+import { AI_VIDEO, CARD_KINDS, CARD_LABELS, directionPatch, type CardKind, type CharacterPick, type VmOptions, type WorkConfig } from "@workbench/services/vm";
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
     return <div className="space-y-1.5">
@@ -38,15 +39,7 @@ export function CardFields({ options, value, touched, onChange, onTouch }: {
                 </Select>
             </Field>)}
         </div>
-        <Field label="角色" hint="可多选，也可不选">
-            <div className="flex flex-wrap gap-2">
-                {options.characters.map((c) => {
-                    const on = value.characters.includes(c.id);
-                    return <Button key={c.id} size="sm" variant={on ? "default" : "outline"} aria-pressed={on}
-                        onClick={() => onChange({ characters: on ? value.characters.filter((id) => id !== c.id) : [...value.characters, c.id] })}>{c.title}</Button>;
-                })}
-            </div>
-        </Field>
+        <CharacterFields options={options} value={value.characters} onChange={(characters) => onChange({ characters })} />
         {value.pipeline === AI_VIDEO ? <Field label="模型" hint="视频生成用">
             <Select value={value.model || defaultModel} onValueChange={(v) => onChange({ model: v })}>
                 <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
@@ -54,4 +47,33 @@ export function CardFields({ options, value, touched, onChange, onTouch }: {
             </Select>
         </Field> : null}
     </>;
+}
+
+const NO_VOICE = "__none";
+
+/** 角色 1、角色 2…：每行选角色，再从音色卡池选他的音色（选角色时带出他的默认音色，没有就自己挑）；按钮加下一个角色。 */
+function CharacterFields({ options, value, onChange }: { options: VmOptions; value: CharacterPick[]; onChange: (picks: CharacterPick[]) => void }) {
+    const edit = (index: number, patch: Partial<CharacterPick>) => onChange(value.map((pick, i) => i === index ? { ...pick, ...patch } : pick));
+    return <div className="space-y-3">
+        {value.map((pick, index) => {
+            const character = options.characters.find((c) => c.id === pick.id);
+            return <Field key={index} label={`角色 ${index + 1}`} hint={pick.id && !character?.voice && !pick.voice ? "这个角色还没有音色，从音色卡池里选一个" : undefined}>
+                <div className="flex gap-2">
+                    <Select value={pick.id} onValueChange={(id) => edit(index, { id, voice: options.characters.find((c) => c.id === id)?.voice ?? "" })}>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="选角色" /></SelectTrigger>
+                        <SelectContent>{options.characters.filter((c) => c.id === pick.id || !value.some((p) => p.id === c.id)).map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}</SelectContent>
+                    </Select>
+                    <Select value={pick.voice || NO_VOICE} onValueChange={(voice) => edit(index, { voice: voice === NO_VOICE ? "" : voice })}>
+                        <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value={NO_VOICE}>不配音色</SelectItem>
+                            {options.voices.map((v) => <SelectItem key={v.id} value={v.id}>{v.title}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                    <Button type="button" variant="ghost" size="icon" aria-label={`删除角色 ${index + 1}`} onClick={() => onChange(value.filter((_, i) => i !== index))}><X className="size-4" /></Button>
+                </div>
+            </Field>;
+        })}
+        <Button type="button" size="sm" variant="outline" onClick={() => onChange([...value, { id: "", voice: "" }])}><Plus className="size-4" />{value.length ? `添加角色 ${value.length + 1}` : "添加角色 1"}</Button>
+    </div>;
 }

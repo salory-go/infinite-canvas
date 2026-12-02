@@ -13,21 +13,24 @@ export type TopicStore = { groups: { name: string; note: string }[]; topics: Top
 export type VmOptions = {
     series: string[];
     cards: Record<CardKind, Card[]>;
-    characters: { id: string; title: string }[];
+    characters: { id: string; title: string; voice: string }[];
+    voices: { id: string; title: string; character: string }[];
     topics: Topic[];
     models: { id: string; title: string; job: string; note: string; default: boolean }[];
 };
-export type WorkConfig = Record<CardKind, string> & { characters: string[]; model: string };
+/** 角色和这条片子给他配的音色卡（空是不配）。 */
+export type CharacterPick = { id: string; voice: string };
+export type WorkConfig = Record<CardKind, string> & { characters: CharacterPick[]; model: string };
 export type Metrics = { item_id: string; published: string; plays: number; likes: number; comments: number; collects: number; shares: number; url: string };
 export type Work = {
     key: string; series: string; no: string; slug: string; title: string; line: string; status: string;
-    duration: string; publish: string; cards: Record<CardKind, string>; characters: string[]; model: string;
-    ai_video: boolean; canvasId?: string; metrics?: Metrics;
+    duration: string; publish: string; cards: Record<CardKind, string>; characters: CharacterPick[]; model: string;
+    ai_video: boolean; updated: string; canvasId?: string; metrics?: Metrics;
 };
 export type Preset = { id?: string; name: string; series: string; horizontal: boolean } & WorkConfig;
 export type CreateInput = {
     series: string; slug: string; title: string; horizontal: boolean;
-    characters: string[]; topic?: string; model: string; script?: string;
+    characters: CharacterPick[]; topic?: string; model: string; script?: string;
 } & Record<CardKind, string>;
 export type CardEntry = { id: string; category: string; title: string; root: "vm" | "aip"; file: string; kind: "图文" | "纯文本"; images: string[] };
 export type CardDetail = CardEntry & { content: string; sha: string };
@@ -70,4 +73,6 @@ export function missing(input: CreateInput) {
     if (!SERIES.test(input.series)) return "系列只能用小写字母、数字和连字符，且以字母开头";
     if (!SLUG.test(input.slug)) return "slug 只能用小写字母、数字和连字符";
     for (const kind of CARD_KINDS) if (!input[kind]) return `${CARD_LABELS[kind]}没选`;
+    const empty = input.characters.findIndex((c) => !c.id);
+    if (empty >= 0) return `角色 ${empty + 1} 没选（不要就删掉这一行）`;
 }
