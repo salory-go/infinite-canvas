@@ -6,8 +6,6 @@
   "description": "功能、UI、节点及本地插件的公共契约、React 桥接与构建助手",
   "exports": {
     ".": "./src/index.ts",
-    "./tsconfig.client.json": "./tsconfig.client.json",
-    "./build": "./build.mjs",
     "./scope": "./src/scope.ts",
     "./readonly-snapshot": "./src/readonly-snapshot.ts",
     "./runtime": "./src/runtime/index.ts",
@@ -45,9 +43,6 @@
   },
   "files": [
     "dist",
-    "build.mjs",
-    "client-css.d.ts",
-    "tsconfig.client.json",
     "README.md"
   ],
   "publishConfig": {
@@ -56,8 +51,6 @@
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
       },
-      "./tsconfig.client.json": "./tsconfig.client.json",
-      "./build": "./build.mjs",
       "./scope": {
         "types": "./dist/scope.d.ts",
         "import": "./dist/scope.js"
