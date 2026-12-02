@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@infinite-canvas/plugin-sdk/ui/table";
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
+import { PageShell } from "@workbench/pages/vm/components/page-shell";
 import { repoImage, vm, type CardDetail, type CardEntry } from "@workbench/services/vm";
 
 const ALL = "__all";
@@ -26,7 +27,7 @@ export default function CardsPage() {
     const categories = [...new Set(cards?.map((c) => c.category))];
     const shown = (cards ?? []).filter((c) => (category === ALL || c.category === category) && (kind === ALL || c.kind === kind) && (!query || `${c.title}${c.file}`.includes(query)));
 
-    return <div className="h-full overflow-y-auto"><div className="mx-auto max-w-6xl space-y-4 px-4 py-8">
+    return <PageShell>
         <div className="flex flex-wrap items-center gap-2">
             <h1 className="mr-auto text-xl font-medium">卡片</h1>
             <Input className="w-48" placeholder="搜卡片" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -52,7 +53,7 @@ export default function CardsPage() {
             </TableRow>)}</TableBody>
         </Table>}
         {open ? <CardDialog id={open} onClose={() => setOpen(undefined)} /> : null}
-    </div></div>;
+    </PageShell>;
 }
 
 function CardDialog({ id, onClose }: { id: string; onClose: () => void }) {

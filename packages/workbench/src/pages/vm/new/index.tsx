@@ -9,6 +9,7 @@ import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { AI_VIDEO, directionPatch, missing, vm, type CardKind, type CreateInput, type Preset, type VmOptions } from "@workbench/services/vm";
 import { CardFields, Field } from "../components/card-fields";
+import { PageShell } from "../components/page-shell";
 
 const MANUAL_TOPIC = "__manual";
 const NEW_SERIES = "__new";
@@ -160,8 +161,8 @@ export default function VmNewPage() {
 }
 
 function Page({ children }: { children: ReactNode }) {
-    return <div className="h-full overflow-y-auto"><div className="mx-auto max-w-3xl space-y-5 px-4 py-8">
+    return <PageShell narrow>
         <h1 className="text-xl font-medium">立项</h1>
         {children}
-    </div></div>;
+    </PageShell>;
 }

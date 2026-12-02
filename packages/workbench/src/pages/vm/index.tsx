@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { CARD_KINDS, vm, type CardKind, type VmOptions, type Work, type WorkConfig } from "@workbench/services/vm";
 import { CardFields, Field } from "./components/card-fields";
+import { PageShell } from "./components/page-shell";
 
 const ALL = "__all";
 type Draft = WorkConfig & { status: string; line: string };
@@ -29,7 +30,7 @@ export default function VmWorksPage() {
     const characterNames = useMemo(() => new Map(options?.characters.map((c) => [c.id, c.title])), [options]);
     const shown = (works ?? []).filter((w) => (series === ALL || w.series === series) && (!query || `${w.title}${w.slug}${w.line}`.includes(query)));
 
-    return <div className="h-full overflow-y-auto"><div className="mx-auto max-w-6xl space-y-4 px-4 py-8">
+    return <PageShell>
         <div className="flex flex-wrap items-center gap-2">
             <h1 className="mr-auto text-xl font-medium">项目</h1>
             <Input className="w-48" placeholder="搜片名" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -51,7 +52,7 @@ export default function VmWorksPage() {
             <TableBody>{shown.map((w) => <TableRow key={w.key}>
                 <TableCell className="whitespace-nowrap text-muted-foreground">{w.series} {w.no}</TableCell>
                 <TableCell className="max-w-72"><div className="truncate font-medium" title={w.title}>{w.title}</div><div className="truncate text-xs text-muted-foreground" title={w.line}>{w.line}</div></TableCell>
-                <TableCell className="whitespace-nowrap">{w.status}{w.model ? <Badge variant="outline" className="ml-1">{w.model}</Badge> : null}</TableCell>
+                <TableCell className="max-w-64">{w.status}{w.model ? <Badge variant="outline" className="ml-1">{w.model}</Badge> : null}</TableCell>
                 <TableCell className="text-xs">{CARD_KINDS.map((k) => titles.get(`${k}:${w.cards[k]}`) ?? (w.cards[k] || "—")).join(" / ")}</TableCell>
                 <TableCell className="text-xs">{w.characters.map((c) => characterNames.get(c) ?? c).join("、") || "—"}</TableCell>
                 <TableCell className="whitespace-nowrap text-right">
@@ -62,7 +63,7 @@ export default function VmWorksPage() {
         </Table>}
         {editing && options ? <EditDialog work={editing} options={options} onClose={() => setEditing(undefined)}
             onSaved={(w) => { setWorks((list) => list?.map((item) => item.key === w.key ? { ...w, canvasId: item.canvasId } : item)); setEditing(undefined); }} /> : null}
-    </div></div>;
+    </PageShell>;
 }
 
 function EditDialog({ work, options, onClose, onSaved }: { work: Work; options: VmOptions; onClose: () => void; onSaved: (w: Work) => void }) {

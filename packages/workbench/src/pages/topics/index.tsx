@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@infinite-canvas/plugi
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { Field } from "@workbench/pages/vm/components/card-fields";
+import { PageShell } from "@workbench/pages/vm/components/page-shell";
 import { TOPIC_STATUSES, vm, type Card, type Topic, type TopicStore } from "@workbench/services/vm";
 import { TaskPanel } from "./tasks";
 
@@ -41,7 +42,7 @@ export default function TopicsPage() {
     const topics = (store?.topics ?? []).filter((t) => (group === ALL || t.group === group) && (status === ALL || t.status === status)
         && (!query || `${t.title}${t.hook}${t.points}`.includes(query)));
 
-    return <div className="h-full overflow-y-auto"><div className="mx-auto max-w-6xl space-y-4 px-4 py-8">
+    return <PageShell>
         <h1 className="text-xl font-medium">选题</h1>
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         <Tabs defaultValue="topics">
@@ -79,7 +80,7 @@ export default function TopicsPage() {
         </Tabs>
         {editing ? <TopicDialog topic={editing} groups={store?.groups.map((g) => g.name) ?? []} directions={directions}
             onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); void load(); }} /> : null}
-    </div></div>;
+    </PageShell>;
 }
 
 function TopicDialog({ topic, groups, directions, onClose, onSaved }: { topic: Topic; groups: string[]; directions: Card[]; onClose: () => void; onSaved: () => void }) {
