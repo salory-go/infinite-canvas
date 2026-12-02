@@ -2,7 +2,7 @@
 
 无限画布工作台插件的开发包，提供 `definePlugin`、扩展点、命令、类型定义、界面控件与构建脚本。
 
-完整的开发、调试与发布说明见 [插件开发文档](../../apps/docs/content/docs/development/plugin-development.mdx)，最小示例见 [plugins/template](../../plugins/template/)，更多实现见 [plugins/](../../plugins/)。
+插件契约与运行时：内置节点、命令和扩展点都经它登记，`ui/` 是控件库。
 
 ## 导入路径
 
