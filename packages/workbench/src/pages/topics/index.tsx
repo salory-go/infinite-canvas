@@ -15,6 +15,7 @@ import { PageShell } from "@workbench/pages/vm/components/page-shell";
 import { TOPIC_STATUSES, vm, type Card, type Topic, type TopicStore } from "@workbench/services/vm";
 import { useSort } from "@workbench/pages/vm/components/sort";
 import { TaskPanel } from "./tasks";
+import { TopicDrawer } from "./topic-drawer";
 
 const ALL = "__all";
 const NONE = "__none";
@@ -34,6 +35,8 @@ export default function TopicsPage() {
     const [status, setStatus] = useState(ALL);
     const [query, setQuery] = useState("");
     const [editing, setEditing] = useState<Topic>();
+    const [viewingId, setViewingId] = useState("");
+    const viewing = store?.topics.find((t) => t.id === viewingId);
 
     const load = () => vm("topics-list").then(setStore, (e: Error) => setError(e.message));
     useEffect(() => {
@@ -73,14 +76,14 @@ export default function TopicsPage() {
                 {group !== ALL && store?.groups.find((g) => g.name === group)?.note ? <p className="whitespace-pre-wrap text-xs text-muted-foreground">{store.groups.find((g) => g.name === group)!.note}</p> : null}
                 {!store ? <p className="text-sm text-muted-foreground">正在读选题…</p> : <Table>
                     <TableHeader><TableRow>{head("id", "编号")}{head("title", "选题")}{head("heat", "参考热度")}{head("group", "分组 / 方向")}{head("status", "状态")}{head("updated", "更新")}<TableHead className="text-right">操作</TableHead></TableRow></TableHeader>
-                    <TableBody>{topics.map((t) => <TableRow key={t.id}>
+                    <TableBody>{topics.map((t) => <TableRow key={t.id} className="cursor-pointer" onClick={() => setViewingId(t.id)}>
                         <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{t.id}</TableCell>
                         <TableCell className="max-w-72"><div className="font-medium">{t.title}</div><div className="line-clamp-2 text-xs text-muted-foreground">{t.hook}</div></TableCell>
                         <TableCell className="max-w-48"><div className="line-clamp-2 text-xs" title={t.heat}>{t.heat || "—"}</div></TableCell>
                         <TableCell className="text-xs"><div>{t.group}</div>{t.direction ? <div className="text-muted-foreground">{directionTitle(t.direction)}</div> : null}</TableCell>
                         <TableCell className="whitespace-nowrap"><Badge variant={t.status === "已立项" || t.status === "已发布" ? "secondary" : t.status === "放弃" ? "outline" : "default"}>{t.status}</Badge>{t.work ? <div className="text-xs text-muted-foreground">{t.work}</div> : null}</TableCell>
                         <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{t.updated}</TableCell>
-                        <TableCell className="whitespace-nowrap text-right">
+                        <TableCell className="whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
                             {t.status === "备选" || t.status === "立项中" ? <Button size="sm" variant="ghost" asChild><Link to={`/vm/new?topic=${t.id}`}>立项</Link></Button> : null}
                             <Button size="sm" variant="outline" onClick={() => setEditing(t)}>编辑</Button>
                             {t.status !== "已立项" && t.status !== "已发布" ? <Button size="sm" variant="ghost" onClick={() => void remove(t)}>删除</Button> : null}
@@ -90,6 +93,8 @@ export default function TopicsPage() {
             </TabsContent>
             <TabsContent value="tasks" className="pt-3">{store ? <TaskPanel tasks={store.tasks} onChanged={load} /> : null}</TabsContent>
         </Tabs>
+        {viewing ? <TopicDrawer topic={viewing} tasks={store?.tasks ?? []} directionTitle={directionTitle(viewing.direction)}
+            onClose={() => setViewingId("")} onEdit={() => { setViewingId(""); setEditing(viewing); }} /> : null}
         {editing ? <TopicDialog topic={editing} groups={store?.groups.map((g) => g.name) ?? []} directions={directions}
             onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); void load(); }} /> : null}
     </PageShell>;
