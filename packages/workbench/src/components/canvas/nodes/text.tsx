@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronRight, RefreshCw, Star } from "lucide-react";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -16,12 +16,33 @@ function MarkdownText({ content }: { content: string }) {
     return <Suspense fallback={<span className="whitespace-pre-wrap">{content}</span>}><Streamdown mode="static" skipHtml controls={false} lineNumbers={false} className="agent-streamdown">{content}</Streamdown></Suspense>;
 }
 
+/** 双击处在源码里的位置：用双击选中的那段文字在源码里找，同一段出现多次时取离滚动比例最近的。 */
+function sourceOffset(content: string, ratio: number) {
+    const selection = window.getSelection();
+    const node = selection?.anchorNode;
+    const text = node?.nodeType === Node.TEXT_NODE ? node.textContent ?? "" : "";
+    if (!text.trim()) return Math.round(ratio * content.length);
+    const target = ratio * content.length;
+    let best = -1;
+    for (let at = content.indexOf(text); at >= 0; at = content.indexOf(text, at + 1)) {
+        if (best < 0 || Math.abs(at - target) < Math.abs(best - target)) best = at;
+    }
+    return best < 0 ? Math.round(target) : best + Math.min(selection!.anchorOffset, text.length);
+}
+
+const scrollRatio = (el: HTMLElement) => el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
+const restoreScroll = (el: HTMLElement, ratio: number) => { el.scrollTop = ratio * Math.max(0, el.scrollHeight - el.clientHeight); };
+
 type TextSlot = NonNullable<NonNullable<ReadonlyCanvasNode["metadata"]>["texts"]>[number];
 
 export function TextContent({ ctx }: CanvasNodeContentProps) {
     const { node, theme, expanded } = ctx;
     const [editing, setEditing] = useState(false);
     const textarea = useRef<HTMLTextAreaElement>(null);
+    const view = useRef<HTMLDivElement>(null);
+    // 阅读视图和编辑框互相切换时带着滚动位置，双击处带着光标。
+    const ratio = useRef(0);
+    const caret = useRef<number | null>(null);
     const texts = node.metadata?.texts ?? [];
     const primaryId = node.metadata?.primaryTextId ?? texts[0]?.id;
     const primary = texts.find((text) => text.id === primaryId);
@@ -33,15 +54,24 @@ export function TextContent({ ctx }: CanvasNodeContentProps) {
 
     useEffect(() => {
         if (!editing) return;
-        textarea.current?.focus();
-        textarea.current?.setSelectionRange(textarea.current.value.length, textarea.current.value.length);
+        const input = textarea.current;
+        if (input) {
+            const at = caret.current ?? input.value.length;
+            input.focus({ preventScroll: true });
+            input.setSelectionRange(at, at);
+            restoreScroll(input, ratio.current);
+        }
         const outside = (event: PointerEvent) => { if (event.target instanceof Node && !textarea.current?.contains(event.target)) setEditing(false); };
         const wheel = (event: WheelEvent) => event.stopPropagation();
-        const input = textarea.current;
         input?.addEventListener("wheel", wheel, { passive: false });
         window.addEventListener("pointerdown", outside, true);
-        return () => { input?.removeEventListener("wheel", wheel); window.removeEventListener("pointerdown", outside, true); };
+        return () => {
+            if (input) ratio.current = scrollRatio(input);
+            input?.removeEventListener("wheel", wheel); window.removeEventListener("pointerdown", outside, true);
+        };
     }, [editing]);
+
+    useLayoutEffect(() => { if (!editing && view.current) restoreScroll(view.current, ratio.current); }, [editing]);
 
     const update = (content: string) => {
         void ctx.commands.execute(nodeSetTextContent, { nodeId: node.id, content }, { scope: ctx.scope }).catch((error) => { if (!ctx.scope.signal.aborted) toast.error(getPluginErrorMessage(error), workbenchMessageOptions.error); });
@@ -63,14 +93,18 @@ export function TextContent({ ctx }: CanvasNodeContentProps) {
 
     return <CanvasNodeBatchFrame batchCount={texts.length} expanded={expanded}>
         {expanded ? texts.filter((text) => text.id !== primaryId).map((text, index) => <ExpandedTextCard key={text.id} ctx={ctx} text={text} index={index} onSetPrimary={() => selectPrimary(text.id)} />) : null}
-        <div className="flex h-full w-full flex-col overflow-hidden rounded-3xl" onDoubleClick={(event) => { event.stopPropagation(); setEditing(true); }}>
+        <div className="flex h-full w-full flex-col overflow-hidden rounded-3xl" onDoubleClick={(event) => {
+            event.stopPropagation();
+            if (view.current) { ratio.current = scrollRatio(view.current); caret.current = sourceOffset(content, ratio.current); } else caret.current = null;
+            setEditing(true);
+        }}>
             {editing ? <CanvasResourceMentionTextarea
                 ref={textarea}
                 className={`thin-scrollbar m-0 block h-full w-full resize-none appearance-none overflow-y-auto whitespace-pre-wrap break-words border-none bg-transparent font-mono outline-none select-text ${padding}`}
                 style={textStyle} value={content} references={references} highlightLabels={false} onChange={update}
                 onBlur={() => setEditing(false)} onKeyDown={(event) => { if (event.key === "Escape") setEditing(false); }}
                 onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()} data-canvas-no-zoom onWheel={(event) => event.stopPropagation()}
-            /> : content ? <div className={`thin-scrollbar block h-full w-full overflow-y-auto break-words bg-transparent ${padding}`} style={textStyle} data-canvas-no-zoom onWheel={(event) => event.stopPropagation()}><MarkdownText content={content} /></div>
+            /> : content ? <div ref={view} className={`thin-scrollbar block h-full w-full overflow-y-auto break-words bg-transparent ${padding}`} style={textStyle} data-canvas-no-zoom onWheel={(event) => event.stopPropagation()}><MarkdownText content={content} /></div>
                 : primary ? <TextSlotStatus ctx={ctx} text={primary} /> : <div className="p-4 font-mono" style={{ color: theme.node.placeholder }}>双击编辑文字</div>}
         </div>
         {texts.length > 1 ? <button
