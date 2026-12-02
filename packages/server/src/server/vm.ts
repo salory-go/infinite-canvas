@@ -1,4 +1,4 @@
-// videomake：工作台页面（立项等）调片子仓库脚本的通道。命令由 CANVAS_VM_COMMAND 给（同 CANVAS_ON_SAVE），工作台本身不认识片子仓库。
+// videomake：工作台页面（立项等）调片子仓库脚本的通道。命令由 CANVAS_VM_COMMAND 给（同 storage/hooks.ts 的钩子命令），工作台本身不认识片子仓库。
 import { spawn } from "node:child_process";
 import path from "node:path";
 import type { Express } from "express";

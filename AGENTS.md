@@ -8,7 +8,7 @@
 |---|---|
 | `apps/cli/` | 入口：`src/` 是命令行和服务启动，`ui/src/` 是界面入口、路由、导航（页面增删改这里的 `router.tsx`、`navigation.ts`） |
 | `packages/workbench/` | 界面本体：`pages/`（画布、资产、选题、立项、卡片）、`components/`、`stores/`、`services/`、`lib/` |
-| `packages/server/` | 本地服务：存盘、`/api/*`、MCP、存盘钩子（`CANVAS_ON_SAVE`）、片子仓库命令（`CANVAS_VM_COMMAND`） |
+| `packages/server/` | 本地服务：存盘、`/api/*`、MCP、本地钩子（`CANVAS_ON_SAVE`、`CANVAS_ON_OPEN`、`CANVAS_ON_CHANGE`，`storage/hooks.ts`）、片子仓库命令（`CANVAS_VM_COMMAND`） |
 | `packages/shared/` | 跨端纯数据契约（画布 schema、存储、模型调用）；禁止 React、DOM、Node 依赖 |
 | `packages/model-runtime/` | 模型调用脚本的执行，内置调用脚本在 `src/call-scripts/` |
 | `packages/plugin-sdk/` | 插件契约与运行时，也是内置节点、命令的登记机制，同时提供 `ui/` 控件库 |

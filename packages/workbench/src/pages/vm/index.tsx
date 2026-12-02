@@ -33,7 +33,7 @@ export default function VmWorksPage() {
     const voiceNames = useMemo(() => new Map(options?.voices.map((v) => [v.id, v.title.replace(/（.*/, "")])), [options]);
     const filtered = (works ?? []).filter((w) => (series === ALL || w.series === series) && (!query || `${w.title}${w.slug}${w.line}`.includes(query)));
     const { sorted: shown, head } = useSort(filtered, {
-        key: (w) => w.key, updated: (w) => w.updated, title: (w) => w.title, status: (w) => w.status, published: (w) => w.metrics?.published,
+        key: (w) => w.key, updated: (w) => w.updated, title: (w) => w.title, status: (w) => w.status, stage: (w) => w.stage.who, published: (w) => w.metrics?.published,
         plays: (w) => w.metrics?.plays, likes: (w) => w.metrics?.likes, comments: (w) => w.metrics?.comments,
         collects: (w) => w.metrics?.collects, shares: (w) => w.metrics?.shares,
     });
@@ -64,7 +64,7 @@ export default function VmWorksPage() {
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         {!works ? <p className="text-sm text-muted-foreground">正在读项目…</p> : <Table>
             <TableHeader><TableRow>
-                {head("key", "编号")}{head("title", "片名")}{head("status", "状态")}
+                {head("key", "编号")}{head("title", "片名")}{head("status", "状态")}{head("stage", "阶段")}{head("updated", "更新")}
                 <TableHead>方向 / 文案 / 画风 / 路线</TableHead><TableHead>角色</TableHead>
                 {head("published", "发布")}{head("plays", "播放", "text-right")}{head("likes", "赞", "text-right")}{head("comments", "评", "text-right")}{head("collects", "藏", "text-right")}{head("shares", "转", "text-right")}
                 <TableHead className="text-right">操作</TableHead>
@@ -72,7 +72,8 @@ export default function VmWorksPage() {
             <TableBody>{shown.map((w) => <TableRow key={w.key}>
                 <TableCell className="whitespace-nowrap text-muted-foreground">{w.series} {w.no}</TableCell>
                 <TableCell className="max-w-56"><div className="truncate font-medium" title={w.title}>{w.title}</div><div className="truncate text-xs text-muted-foreground" title={w.line}>{w.line}</div></TableCell>
-                <TableCell className="max-w-44 text-xs">{w.status}{w.model ? <Badge variant="outline" className="ml-1">{w.model}</Badge> : null}</TableCell>
+                <TableCell className="max-w-44 truncate text-xs" title={w.status}>{w.status}{w.model ? <Badge variant="outline" className="ml-1">{w.model}</Badge> : null}</TableCell>
+                <TableCell className="whitespace-nowrap text-xs" title={w.stage.next}>{w.stage.who ? <>{w.stage.stage}<Badge variant={w.stage.who === "agent" ? "outline" : "default"} className="ml-1">{w.stage.who === "agent" ? "agent 推进" : w.stage.who === "用户" ? "等你" : "agent 做完等你"}</Badge></> : <span className="text-muted-foreground">{w.stage.stage}</span>}</TableCell>
                 <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{w.updated.slice(5)}</TableCell>
                 <TableCell className="text-xs">{CARD_KINDS.map((k) => titles.get(`${k}:${w.cards[k]}`) ?? (w.cards[k] || "—")).join(" / ")}</TableCell>
                 <TableCell className="text-xs">{w.characters.map((c) => (characterNames.get(c.id) ?? c.id) + (c.voice ? ` · ${voiceNames.get(c.voice) ?? c.voice}` : "")).join("、") || "—"}</TableCell>

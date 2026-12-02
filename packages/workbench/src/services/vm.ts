@@ -26,6 +26,8 @@ export type Work = {
     key: string; series: string; no: string; slug: string; title: string; line: string; status: string;
     duration: string; publish: string; cards: Record<CardKind, string>; characters: CharacterPick[]; model: string;
     ai_video: boolean; updated: string; canvasId?: string; metrics?: Metrics;
+    /** 流水线走到哪一步（VideoMake kit/scripts/stage.py）：who 是 agent / agent→用户 / 用户，已发布时为空 */
+    stage: { stage: string; who: string; next: string };
 };
 export type Preset = { id?: string; name: string; series: string; horizontal: boolean } & WorkConfig;
 export type CreateInput = {

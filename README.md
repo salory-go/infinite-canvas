@@ -9,7 +9,7 @@ pnpm install
 pnpm dev        # 等同 tsx apps/cli/src/dev.ts serve，源码热更新
 ```
 
-日常从 VideoMake 的 `kit/canvas/canvas.bat` 启动，它会带上数据目录、存盘钩子（`CANVAS_ON_SAVE`）和仓库命令（`CANVAS_VM_COMMAND`）。命令行选项见 [apps/cli/README.md](apps/cli/README.md)。
+日常从 VideoMake 根目录的 `canvas.bat` 启动，它会带上数据目录、本地钩子（存盘、打开画布、仓库变动）和仓库命令（`CANVAS_VM_COMMAND`）。命令行选项见 [apps/cli/README.md](apps/cli/README.md)。
 
 ## 结构与规则
 

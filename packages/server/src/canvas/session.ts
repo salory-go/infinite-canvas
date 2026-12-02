@@ -17,6 +17,7 @@ export class CanvasSession {
     private focusOrder = new Map<string, number>();
     private pending = new Map<string, PendingRequest>();
     private pluginClients = new Set<string>();
+    private openListeners = new Set<(projectId: string) => void>();
     private activeClientId = "";
     private focusSequence = 0;
 
@@ -53,10 +54,18 @@ export class CanvasSession {
 
     updateState(clientId: string, state: CanvasPresence | null, pluginTools = false) {
         if (!this.clients.has(clientId)) throw new Error("CANVAS_DISCONNECTED");
+        const opened = state && state.projectId !== this.states.get(clientId)?.projectId;
         if (state) this.states.set(clientId, { projectId: state.projectId, title: state.title });
         else this.states.delete(clientId);
         if (pluginTools) this.pluginClients.add(clientId);
         else this.pluginClients.delete(clientId);
+        if (opened) for (const listener of this.openListeners) listener(state.projectId);
+    }
+
+    /** 网页打开（或重连后报告）某张画布时通知，videomake 用它在打开时对齐片子画布。 */
+    onProjectOpen(listener: (projectId: string) => void) {
+        this.openListeners.add(listener);
+        return () => { this.openListeners.delete(listener); };
     }
 
     activateClient(clientId: string) {
