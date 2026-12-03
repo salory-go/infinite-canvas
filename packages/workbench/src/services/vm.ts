@@ -1,6 +1,9 @@
 // videomake：选题、立项、项目、卡片几个页面的数据。都经 /api/vm 调片子仓库的脚本（kit/canvas/vm_cli.mts），页面不存业务数据。
 export type CardKind = "direction" | "voice" | "style" | "pipeline";
-export type Card = { id: string; title: string; path: string; defaults?: Partial<Record<Exclude<CardKind, "direction">, string>> };
+/** 图文画风卡不属于四张卡（不进清单列和项目配置），只在路线卡 scripted-animation-tuwen 时选。 */
+export type PairedKind = CardKind | "tuwen_style";
+export type Card = { id: string; title: string; path: string; defaults?: Partial<Record<Exclude<PairedKind, "direction">, string>> };
+export type Bgm = { id: string; title: string; file: string; note: string };
 export type Topic = {
     id: string; title: string; hook: string; points: string; heat: string; source: string; verify: string;
     group: string; direction: string; status: string; work: string; updated: string;
@@ -12,7 +15,8 @@ export type CollectTask = {
 export type TopicStore = { groups: { name: string; note: string }[]; topics: Topic[]; tasks: CollectTask[] };
 export type VmOptions = {
     series: string[];
-    cards: Record<CardKind, Card[]>;
+    cards: Record<PairedKind, Card[]>;
+    bgms: Bgm[];
     characters: { id: string; title: string; voice: string }[];
     voices: { id: string; title: string; character: string }[];
     topics: Topic[];
@@ -29,10 +33,10 @@ export type Work = {
     /** 流水线走到哪一步（VideoMake kit/scripts/stage.py）：who 是 agent / agent→用户 / 用户，已发布时为空 */
     stage: { stage: string; who: string; next: string };
 };
-export type Preset = { id?: string; name: string; series: string; horizontal: boolean } & WorkConfig;
+export type Preset = { id?: string; name: string; series: string; horizontal: boolean; tuwen_style: string; bgm: string } & WorkConfig;
 export type CreateInput = {
     series: string; slug: string; title: string; horizontal: boolean;
-    characters: CharacterPick[]; topic?: string; model: string; script?: string;
+    characters: CharacterPick[]; topic?: string; model: string; script?: string; tuwen_style: string; bgm: string;
 } & Record<CardKind, string>;
 export type CardEntry = { id: string; category: string; title: string; root: "vm" | "aip"; file: string; kind: "图文" | "纯文本"; images: string[] };
 export type CardDetail = CardEntry & { content: string; sha: string };
@@ -40,6 +44,7 @@ export type CardDetail = CardEntry & { content: string; sha: string };
 export const CARD_LABELS: Record<CardKind, string> = { direction: "方向卡", voice: "文案卡", style: "画风卡", pipeline: "路线卡" };
 export const CARD_KINDS = Object.keys(CARD_LABELS) as CardKind[];
 export const AI_VIDEO = "ai-video";
+export const TUWEN_PIPELINE = "scripted-animation-tuwen";
 export const TOPIC_STATUSES = ["备选", "立项中", "已立项", "已发布", "放弃"];
 export const PLATFORMS: Record<string, string> = { douyin: "抖音", xhs: "小红书", kuaishou: "快手", channels: "视频号", tiktok: "TikTok" };
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -75,6 +80,7 @@ export function missing(input: CreateInput) {
     if (!SERIES.test(input.series)) return "系列只能用小写字母、数字和连字符，且以字母开头";
     if (!SLUG.test(input.slug)) return "slug 只能用小写字母、数字和连字符";
     for (const kind of CARD_KINDS) if (!input[kind]) return `${CARD_LABELS[kind]}没选`;
+    if (input.pipeline === TUWEN_PIPELINE && !input.tuwen_style) return "图文画风卡没选（路线卡含图文时必选）";
     const empty = input.characters.findIndex((c) => !c.id);
     if (empty >= 0) return `角色 ${empty + 1} 没选（不要就删掉这一行）`;
 }

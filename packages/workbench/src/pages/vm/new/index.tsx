@@ -7,14 +7,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 import { Textarea } from "@infinite-canvas/plugin-sdk/ui/textarea";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
-import { AI_VIDEO, directionPatch, missing, vm, type CardKind, type CreateInput, type Preset, type VmOptions } from "@workbench/services/vm";
+import { AI_VIDEO, TUWEN_PIPELINE, directionPatch, missing, vm, type CardKind, type CreateInput, type Preset, type VmOptions } from "@workbench/services/vm";
 import { CardFields, Field } from "../components/card-fields";
 import { PageShell } from "../components/page-shell";
+import { RouteFields, useTuwenTouched } from "./route-fields";
 
 const MANUAL_TOPIC = "__manual";
 const NEW_SERIES = "__new";
 const NO_PRESET = "__none";
-const empty: CreateInput = { series: "", slug: "", title: "", horizontal: false, direction: "", voice: "", style: "", pipeline: "", characters: [], model: "" };
+const empty: CreateInput = { series: "", slug: "", title: "", horizontal: false, direction: "", voice: "", style: "", pipeline: "", characters: [], model: "", tuwen_style: "", bgm: "" };
 
 /** videomake：立项表单。预设一键带出系列、四张卡、角色、模型和画幅，立完可保留预设接着立下一条。 */
 export default function VmNewPage() {
@@ -26,6 +27,7 @@ export default function VmNewPage() {
     const [preset, setPreset] = useState("");
     const [newSeries, setNewSeries] = useState(false);
     const [touched, setTouched] = useState<Set<CardKind>>(new Set());
+    const tuwenTouched = useTuwenTouched();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [done, setDone] = useState<{ work: string; canvasId?: string }>();
@@ -43,20 +45,28 @@ export default function VmNewPage() {
 
     const set = (patch: Partial<CreateInput>) => setForm((f) => ({ ...f, ...patch }));
     const aiVideo = form.pipeline === AI_VIDEO;
+    // 方向卡带来的默认搭配：选过图文画风卡就不覆盖
+    const setPaired = (patch: Partial<CreateInput>) => {
+        const { tuwen_style: _style, ...rest } = patch;
+        set(tuwenTouched.touched ? rest : patch);
+    };
+    // 别的路线下选过的图文画风不存也不提交
+    const routeOnly = (f: CreateInput) => ({ tuwen_style: f.pipeline === TUWEN_PIPELINE ? f.tuwen_style : "" });
     const applyPreset = (id: string) => {
         setPreset(id === NO_PRESET ? "" : id);
         const p = presets.find((item) => item.id === id);
         if (!p) return;
         setNewSeries(!options.series.includes(p.series));
         setTouched(new Set());
-        set({ series: p.series, direction: p.direction, voice: p.voice, style: p.style, pipeline: p.pipeline, characters: p.characters, model: p.model, horizontal: p.horizontal });
+        tuwenTouched.reset();
+        set({ series: p.series, direction: p.direction, voice: p.voice, style: p.style, pipeline: p.pipeline, characters: p.characters, model: p.model, horizontal: p.horizontal, tuwen_style: p.tuwen_style, bgm: p.bgm });
     };
     const savePreset = async () => {
         const name = window.prompt("预设名称", presets.find((p) => p.id === preset)?.name ?? "")?.trim();
         if (!name) return;
         const { series, direction, voice, style, pipeline, characters, model, horizontal } = form;
         try {
-            const saved = await vm("preset-save", { id: presets.find((p) => p.id === preset && p.name === name)?.id, name, series, direction, voice, style, pipeline, characters, model: aiVideo ? model : "", horizontal });
+            const saved = await vm("preset-save", { id: presets.find((p) => p.id === preset && p.name === name)?.id, name, series, direction, voice, style, pipeline, characters, model: aiVideo ? model : "", horizontal, ...routeOnly(form) });
             setPresets((await vm("presets-list")).presets);
             setPreset(saved.id!);
             toast.success(`预设「${name}」已保存`, workbenchMessageOptions.success);
@@ -72,11 +82,11 @@ export default function VmNewPage() {
     const pickTopic = (id: string) => {
         const old = options.topics.find((t) => t.id === form.topic);
         const topic = options.topics.find((t) => t.id === id);
-        set({ topic: topic?.id, title: topic && (!form.title || form.title === old?.title) ? topic.title : form.title,
+        setPaired({ topic: topic?.id, title: topic && (!form.title || form.title === old?.title) ? topic.title : form.title,
             ...(!form.direction && topic?.direction ? directionPatch(options, topic.direction, touched) : {}) });
     };
     const submit = async () => {
-        const input = { ...form, model: aiVideo ? form.model || (options.models.find((m) => m.default)?.id ?? "") : "", script: aiVideo ? form.script : undefined };
+        const input = { ...form, ...routeOnly(form), model: aiVideo ? form.model || (options.models.find((m) => m.default)?.id ?? "") : "", script: aiVideo ? form.script : undefined };
         const problem = missing(input);
         setError(problem ?? "");
         if (problem) return;
@@ -93,7 +103,7 @@ export default function VmNewPage() {
     const next = async (keep: boolean) => {
         setDone(undefined);
         setForm((f) => keep ? { ...f, slug: "", title: "", topic: undefined, script: undefined } : empty);
-        if (!keep) { setTouched(new Set()); setPreset(""); }
+        if (!keep) { setTouched(new Set()); tuwenTouched.reset(); setPreset(""); }
         await load();
     };
 
@@ -108,7 +118,7 @@ export default function VmNewPage() {
     </Page>;
 
     return <Page>
-        <Field label="预设" hint="一键带出系列、四张卡、角色、模型和画幅；批量立同一种风格时用">
+        <Field label="预设" hint="一键带出系列、卡片、角色、模型、配乐和画幅；批量立同一种风格时用">
             <div className="flex gap-2">
                 <Select value={preset || NO_PRESET} onValueChange={applyPreset}>
                     <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
@@ -145,7 +155,8 @@ export default function VmNewPage() {
             </Field>
             <Field label="slug" hint="小写字母、数字、连字符"><Input placeholder="sleep-debt" value={form.slug} onChange={(e) => set({ slug: e.target.value.trim() })} /></Field>
         </div>
-        <CardFields options={options} value={form} touched={touched} onChange={set} onTouch={(k) => setTouched((t) => new Set(t).add(k))} />
+        <CardFields options={options} value={form} touched={touched} onChange={setPaired} onTouch={(k) => setTouched((t) => new Set(t).add(k))} />
+        <RouteFields options={options} value={form} onChange={set} onPickStyle={tuwenTouched.mark} />
         <Field label="制作路线" hint={form.pipeline ? (aiVideo ? "视频生成：视频大模型出画面" : "视频制作：Remotion 写代码做动画") : "由路线卡决定"}>
             <label className="flex items-center gap-2 text-sm"><Switch checked={form.horizontal} onCheckedChange={(v) => set({ horizontal: v })} />横屏 1920×1080（默认竖屏）</label>
         </Field>
