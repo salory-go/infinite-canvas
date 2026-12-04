@@ -41,7 +41,7 @@ export function TopicDrawer({ topic, tasks, directionTitle, onClose, onEdit }: {
                 {topic.verify ? <Block title="待核实">{text(topic.verify)}</Block> : null}
             </div>
             <div className="flex justify-end gap-2 border-t p-3">
-                {topic.status === "备选" || topic.status === "立项中" ? <Button asChild><Link to={`/vm/new?topic=${topic.id}`}>立项</Link></Button> : null}
+                {topic.status !== "放弃" ? <Button asChild><Link to={`/vm/new?topic=${topic.id}`}>立项</Link></Button> : null}
                 <Button variant="outline" onClick={onEdit}>编辑</Button>
             </div>
         </SheetContent>

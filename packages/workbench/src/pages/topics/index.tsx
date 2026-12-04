@@ -84,7 +84,7 @@ export default function TopicsPage() {
                         <TableCell className="whitespace-nowrap"><Badge variant={t.status === "已立项" || t.status === "已发布" ? "secondary" : t.status === "放弃" ? "outline" : "default"}>{t.status}</Badge>{t.work ? <div className="text-xs text-muted-foreground">{t.work}</div> : null}</TableCell>
                         <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{t.updated}</TableCell>
                         <TableCell className="whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
-                            {t.status === "备选" || t.status === "立项中" ? <Button size="sm" variant="ghost" asChild><Link to={`/vm/new?topic=${t.id}`}>立项</Link></Button> : null}
+                            {t.status !== "放弃" ? <Button size="sm" variant="ghost" asChild><Link to={`/vm/new?topic=${t.id}`}>立项</Link></Button> : null}
                             <Button size="sm" variant="outline" onClick={() => setEditing(t)}>编辑</Button>
                             {t.status !== "已立项" && t.status !== "已发布" ? <Button size="sm" variant="ghost" onClick={() => void remove(t)}>删除</Button> : null}
                         </TableCell>
