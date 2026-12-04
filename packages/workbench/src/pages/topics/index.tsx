@@ -81,12 +81,12 @@ export default function TopicsPage() {
                         <TableCell className="max-w-72"><div className="font-medium">{t.title}</div><div className="line-clamp-2 text-xs text-muted-foreground">{t.hook}</div></TableCell>
                         <TableCell className="max-w-48"><div className="line-clamp-2 text-xs" title={t.heat}>{t.heat || "—"}</div></TableCell>
                         <TableCell className="text-xs"><div>{t.group}</div>{t.direction ? <div className="text-muted-foreground">{directionTitle(t.direction)}</div> : null}</TableCell>
-                        <TableCell className="whitespace-nowrap"><Badge variant={t.status === "已立项" || t.status === "已发布" ? "secondary" : t.status === "放弃" ? "outline" : "default"}>{t.status}</Badge>{t.work ? <div className="text-xs text-muted-foreground">{t.work}</div> : null}</TableCell>
+                        <TableCell className="whitespace-nowrap"><Badge variant={t.status === "已立项" ? "secondary" : t.status === "放弃" ? "outline" : "default"}>{t.status}</Badge>{t.work ? <div className="text-xs text-muted-foreground">{t.work}</div> : null}</TableCell>
                         <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{t.updated}</TableCell>
                         <TableCell className="whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
                             {t.status !== "放弃" ? <Button size="sm" variant="ghost" asChild><Link to={`/vm/new?topic=${t.id}`}>立项</Link></Button> : null}
                             <Button size="sm" variant="outline" onClick={() => setEditing(t)}>编辑</Button>
-                            {t.status !== "已立项" && t.status !== "已发布" ? <Button size="sm" variant="ghost" onClick={() => void remove(t)}>删除</Button> : null}
+                            {t.status !== "已立项" ? <Button size="sm" variant="ghost" onClick={() => void remove(t)}>删除</Button> : null}
                         </TableCell>
                     </TableRow>)}</TableBody>
                 </Table>}
